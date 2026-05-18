@@ -24,6 +24,7 @@ class ReadingEngineBloc extends Bloc<ReadingEngineEvent, ReadingEngineState> {
     on<SetWpmEvent>(_onSetWpm);
     on<UpdateVisualSettingsEvent>(_onUpdateVisualSettings);
     on<ToggleThemeEvent>(_onToggleTheme);
+    on<ToggleReadingModeEvent>(_onToggleReadingMode);
     on<ResetEvent>(_onReset);
     on<JumpToEvent>(_onJumpTo);
   }
@@ -112,6 +113,13 @@ class ReadingEngineBloc extends Bloc<ReadingEngineEvent, ReadingEngineState> {
     emit(state.copyWith(isDarkMode: event.isDarkMode));
   }
 
+  void _onToggleReadingMode(
+    ToggleReadingModeEvent event,
+    Emitter<ReadingEngineState> emit,
+  ) {
+    emit(state.copyWith(readingMode: event.mode));
+  }
+
   void _onReset(ResetEvent event, Emitter<ReadingEngineState> emit) {
     _ticker.muted = true;
     _ticker.stop();
@@ -143,13 +151,25 @@ class ReadingEngineBloc extends Bloc<ReadingEngineEvent, ReadingEngineState> {
       return baseDelay.toInt();
     }
     final word = state.words[state.currentWordIndex];
+
+    // Apply word weighting based on length for more natural reading
+    double multiplier = 1.0;
+    if (state.readingMode == ReadingMode.focus) {
+      if (word.length > 8) {
+        multiplier = 1.2; // Long words need more time
+      } else if (word.length < 3) {
+        multiplier = 0.8; // Short words are faster
+      }
+    }
+
+    // Apply punctuation delay
     if (word.endsWith('.') ||
         word.endsWith(',') ||
         word.endsWith('?') ||
         word.endsWith('!')) {
-      return (baseDelay * 1.8).toInt();
+      return (baseDelay * 1.8 * multiplier).toInt();
     }
-    return baseDelay.toInt();
+    return (baseDelay * multiplier).toInt();
   }
 
   @override

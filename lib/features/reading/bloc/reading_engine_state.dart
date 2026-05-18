@@ -1,5 +1,7 @@
 part of 'reading_engine_bloc.dart';
 
+enum ReadingMode { teleprompter, focus }
+
 class ReadingEngineState extends Equatable {
   final List<String> paragraphs;
   final List<String> words;
@@ -12,6 +14,7 @@ class ReadingEngineState extends Equatable {
   final double fontSize;
   final double lineSpacing;
   final bool isDarkMode;
+  final ReadingMode readingMode;
 
   const ReadingEngineState({
     required this.paragraphs,
@@ -25,6 +28,7 @@ class ReadingEngineState extends Equatable {
     required this.fontSize,
     required this.lineSpacing,
     required this.isDarkMode,
+    required this.readingMode,
   });
 
   factory ReadingEngineState.initial() => ReadingEngineState(
@@ -39,6 +43,7 @@ class ReadingEngineState extends Equatable {
     fontSize: 20,
     lineSpacing: 1.5,
     isDarkMode: false,
+    readingMode: ReadingMode.teleprompter,
   );
 
   ReadingEngineState copyWith({
@@ -53,6 +58,7 @@ class ReadingEngineState extends Equatable {
     double? fontSize,
     double? lineSpacing,
     bool? isDarkMode,
+    ReadingMode? readingMode,
   }) {
     return ReadingEngineState(
       paragraphs: paragraphs ?? this.paragraphs,
@@ -68,6 +74,7 @@ class ReadingEngineState extends Equatable {
       fontSize: fontSize ?? this.fontSize,
       lineSpacing: lineSpacing ?? this.lineSpacing,
       isDarkMode: isDarkMode ?? this.isDarkMode,
+      readingMode: readingMode ?? this.readingMode,
     );
   }
 
@@ -84,5 +91,6 @@ class ReadingEngineState extends Equatable {
     fontSize,
     lineSpacing,
     isDarkMode,
+    readingMode,
   ];
 }

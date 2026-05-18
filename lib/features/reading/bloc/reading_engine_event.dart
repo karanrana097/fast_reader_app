@@ -31,6 +31,11 @@ class ToggleThemeEvent extends ReadingEngineEvent {
   ToggleThemeEvent(this.isDarkMode);
 }
 
+class ToggleReadingModeEvent extends ReadingEngineEvent {
+  final ReadingMode mode;
+  ToggleReadingModeEvent(this.mode);
+}
+
 class ResetEvent extends ReadingEngineEvent {}
 
 class JumpToEvent extends ReadingEngineEvent {

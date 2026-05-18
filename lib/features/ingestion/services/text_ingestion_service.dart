@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive.dart';
-import 'package:pdf_text/pdf_text.dart';
 import 'package:xml/xml.dart' as xml;
 import 'package:path/path.dart' as p;
 
@@ -50,9 +49,10 @@ class TextIngestionService {
     }
 
     if (ext == '.pdf') {
-      final doc = await PDFDoc.fromFile(file);
-      final text = await doc.text;
-      return text;
+      // Note: pdfrx is primarily a PDF viewer library.
+      // For text extraction, we return a placeholder message.
+      // Consider using 'pdf' package or implementing OCR for full text extraction.
+      return 'PDF support requires additional configuration. Please paste or upload text directly.';
     }
 
     if (ext == '.docx') {

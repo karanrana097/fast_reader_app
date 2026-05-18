@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../bloc/reading_engine_bloc.dart';
+import 'widgets/focus_reader_view.dart';
 
 class ReadingPage extends StatefulWidget {
   final List<String> paragraphs;
@@ -61,98 +62,119 @@ class _ReadingPageState extends State<ReadingPage> {
               backgroundColor: backgroundColor,
               foregroundColor: textColor,
               actions: [
+                Tooltip(
+                  message:
+                      'Switch to ${state.readingMode == ReadingMode.teleprompter ? 'Focus' : 'Teleprompter'} Mode',
+                  child: IconButton(
+                    icon: Icon(
+                      state.readingMode == ReadingMode.teleprompter
+                          ? Icons.motion_photos_on
+                          : Icons.article,
+                    ),
+                    onPressed: () {
+                      final newMode =
+                          state.readingMode == ReadingMode.teleprompter
+                          ? ReadingMode.focus
+                          : ReadingMode.teleprompter;
+                      _bloc.add(ToggleReadingModeEvent(newMode));
+                    },
+                  ),
+                ),
                 IconButton(
                   icon: const Icon(Icons.tune),
                   onPressed: () => _showVisualSettingsSheet(context, state),
                 ),
               ],
             ),
-            body: BlocListener<ReadingEngineBloc, ReadingEngineState>(
-              listener: (context, state) {
-                _ensureParagraphVisible(state.currentParagraphIndex);
-              },
-              child: ListView.builder(
-                controller: _scrollController,
-                padding: const EdgeInsets.all(16),
-                itemCount: widget.paragraphs.length,
-                itemBuilder: (context, index) {
-                  final paragraph = widget.paragraphs[index];
-                  final start = state.paragraphStartIndices.length > index
-                      ? state.paragraphStartIndices[index]
-                      : 0;
-                  final isActiveParagraph =
-                      index == state.currentParagraphIndex;
-                  if (!isActiveParagraph) {
-                    return Container(
-                      key: _paraKeys[index],
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Text(
-                        paragraph,
-                        style: TextStyle(
-                          color: mutedTextColor,
-                          fontSize: state.fontSize,
-                          height: state.lineSpacing,
-                        ),
-                      ),
-                    );
-                  }
+            body: state.readingMode == ReadingMode.focus && state.isPlaying
+                ? FocusReaderView(state: state, isDarkMode: isDarkMode)
+                : BlocListener<ReadingEngineBloc, ReadingEngineState>(
+                    listener: (context, state) {
+                      _ensureParagraphVisible(state.currentParagraphIndex);
+                    },
+                    child: ListView.builder(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.all(16),
+                      itemCount: widget.paragraphs.length,
+                      itemBuilder: (context, index) {
+                        final paragraph = widget.paragraphs[index];
+                        final start = state.paragraphStartIndices.length > index
+                            ? state.paragraphStartIndices[index]
+                            : 0;
+                        final isActiveParagraph =
+                            index == state.currentParagraphIndex;
+                        if (!isActiveParagraph) {
+                          return Container(
+                            key: _paraKeys[index],
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Text(
+                              paragraph,
+                              style: TextStyle(
+                                color: mutedTextColor,
+                                fontSize: state.fontSize,
+                                height: state.lineSpacing,
+                              ),
+                            ),
+                          );
+                        }
 
-                  final words = paragraph.split(RegExp(r"\s+"));
-                  final paraStart = start;
-                  final activeWordInPara = state.currentWordIndex - paraStart;
+                        final words = paragraph.split(RegExp(r"\s+"));
+                        final paraStart = start;
+                        final activeWordInPara =
+                            state.currentWordIndex - paraStart;
 
-                  final spans = <TextSpan>[];
-                  for (var i = 0; i < words.length; i++) {
-                    final isActive = i == activeWordInPara;
-                    spans.add(
-                      TextSpan(
-                        text: words[i],
-                        style: TextStyle(
-                          backgroundColor: isActive
-                              ? Colors.amberAccent
-                              : Colors.transparent,
-                          color: isActive
-                              ? (isDarkMode ? Colors.black : Colors.black)
-                              : textColor,
-                          fontWeight: isActive
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                          fontSize: state.fontSize,
-                          height: state.lineSpacing,
-                        ),
-                      ),
-                    );
-                    if (i != words.length - 1) {
-                      spans.add(
-                        TextSpan(
-                          text: ' ',
-                          style: TextStyle(
-                            color: textColor,
-                            fontSize: state.fontSize,
-                            height: state.lineSpacing,
+                        final spans = <TextSpan>[];
+                        for (var i = 0; i < words.length; i++) {
+                          final isActive = i == activeWordInPara;
+                          spans.add(
+                            TextSpan(
+                              text: words[i],
+                              style: TextStyle(
+                                backgroundColor: isActive
+                                    ? Colors.amberAccent
+                                    : Colors.transparent,
+                                color: isActive
+                                    ? (isDarkMode ? Colors.black : Colors.black)
+                                    : textColor,
+                                fontWeight: isActive
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                                fontSize: state.fontSize,
+                                height: state.lineSpacing,
+                              ),
+                            ),
+                          );
+                          if (i != words.length - 1) {
+                            spans.add(
+                              TextSpan(
+                                text: ' ',
+                                style: TextStyle(
+                                  color: textColor,
+                                  fontSize: state.fontSize,
+                                  height: state.lineSpacing,
+                                ),
+                              ),
+                            );
+                          }
+                        }
+
+                        return Container(
+                          key: _paraKeys[index],
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: RichText(
+                            text: TextSpan(
+                              style: TextStyle(
+                                color: textColor,
+                                fontSize: state.fontSize,
+                                height: state.lineSpacing,
+                              ),
+                              children: spans,
+                            ),
                           ),
-                        ),
-                      );
-                    }
-                  }
-
-                  return Container(
-                    key: _paraKeys[index],
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: RichText(
-                      text: TextSpan(
-                        style: TextStyle(
-                          color: textColor,
-                          fontSize: state.fontSize,
-                          height: state.lineSpacing,
-                        ),
-                        children: spans,
-                      ),
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
-            ),
+                  ),
             bottomNavigationBar: _buildControls(textColor, backgroundColor),
           );
         },
