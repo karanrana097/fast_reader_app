@@ -1,0 +1,24 @@
+part of 'reading_engine_bloc.dart';
+
+abstract class ReadingEngineEvent {}
+
+class LoadDocumentEvent extends ReadingEngineEvent {
+  final List<String> paragraphs;
+  LoadDocumentEvent(this.paragraphs);
+}
+
+class PlayEvent extends ReadingEngineEvent {}
+
+class PauseEvent extends ReadingEngineEvent {}
+
+class SetWpmEvent extends ReadingEngineEvent {
+  final int wpm;
+  SetWpmEvent(this.wpm);
+}
+
+class ResetEvent extends ReadingEngineEvent {}
+
+class JumpToEvent extends ReadingEngineEvent {
+  final int index;
+  JumpToEvent(this.index);
+}
