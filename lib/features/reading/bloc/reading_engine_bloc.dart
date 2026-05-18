@@ -22,6 +22,8 @@ class ReadingEngineBloc extends Bloc<ReadingEngineEvent, ReadingEngineState> {
     on<PlayEvent>(_onPlay);
     on<PauseEvent>(_onPause);
     on<SetWpmEvent>(_onSetWpm);
+    on<UpdateVisualSettingsEvent>(_onUpdateVisualSettings);
+    on<ToggleThemeEvent>(_onToggleTheme);
     on<ResetEvent>(_onReset);
     on<JumpToEvent>(_onJumpTo);
   }
@@ -64,11 +66,6 @@ class ReadingEngineBloc extends Bloc<ReadingEngineEvent, ReadingEngineState> {
     _ticker.muted = false;
     _ticker.start();
     _tickerActive = true;
-    _tickerActive;
-
-    // Hook ticker callback
-    _ticker.start();
-    _ticker.muted = false;
 
     emit(state.copyWith(isPlaying: true));
   }
@@ -99,6 +96,22 @@ class ReadingEngineBloc extends Bloc<ReadingEngineEvent, ReadingEngineState> {
     emit(state.copyWith(wpm: event.wpm));
   }
 
+  void _onUpdateVisualSettings(
+    UpdateVisualSettingsEvent event,
+    Emitter<ReadingEngineState> emit,
+  ) {
+    emit(
+      state.copyWith(fontSize: event.fontSize, lineSpacing: event.lineSpacing),
+    );
+  }
+
+  void _onToggleTheme(
+    ToggleThemeEvent event,
+    Emitter<ReadingEngineState> emit,
+  ) {
+    emit(state.copyWith(isDarkMode: event.isDarkMode));
+  }
+
   void _onReset(ResetEvent event, Emitter<ReadingEngineState> emit) {
     _ticker.muted = true;
     _ticker.stop();
@@ -126,8 +139,9 @@ class ReadingEngineBloc extends Bloc<ReadingEngineEvent, ReadingEngineState> {
   int _computeDelayForCurrentWord() {
     final baseDelay = (60.0 / state.wpm) * 1000.0;
     if (state.currentWordIndex < 0 ||
-        state.currentWordIndex >= state.words.length)
+        state.currentWordIndex >= state.words.length) {
       return baseDelay.toInt();
+    }
     final word = state.words[state.currentWordIndex];
     if (word.endsWith('.') ||
         word.endsWith(',') ||

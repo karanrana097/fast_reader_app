@@ -47,15 +47,31 @@ class _ReadingPageState extends State<ReadingPage> {
   Widget build(BuildContext context) {
     return BlocProvider.value(
       value: _bloc,
-      child: Scaffold(
-        appBar: AppBar(title: const Text('Reader')),
-        body: BlocListener<ReadingEngineBloc, ReadingEngineState>(
-          listener: (context, state) {
-            _ensureParagraphVisible(state.currentParagraphIndex);
-          },
-          child: BlocBuilder<ReadingEngineBloc, ReadingEngineState>(
-            builder: (context, state) {
-              return ListView.builder(
+      child: BlocBuilder<ReadingEngineBloc, ReadingEngineState>(
+        builder: (context, state) {
+          final isDarkMode = state.isDarkMode;
+          final backgroundColor = isDarkMode ? Colors.black : Colors.white;
+          final textColor = isDarkMode ? Colors.white : Colors.black87;
+          final mutedTextColor = isDarkMode ? Colors.white70 : Colors.black54;
+
+          return Scaffold(
+            backgroundColor: backgroundColor,
+            appBar: AppBar(
+              title: const Text('Reader'),
+              backgroundColor: backgroundColor,
+              foregroundColor: textColor,
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.tune),
+                  onPressed: () => _showVisualSettingsSheet(context, state),
+                ),
+              ],
+            ),
+            body: BlocListener<ReadingEngineBloc, ReadingEngineState>(
+              listener: (context, state) {
+                _ensureParagraphVisible(state.currentParagraphIndex);
+              },
+              child: ListView.builder(
                 controller: _scrollController,
                 padding: const EdgeInsets.all(16),
                 itemCount: widget.paragraphs.length,
@@ -67,15 +83,20 @@ class _ReadingPageState extends State<ReadingPage> {
                   final isActiveParagraph =
                       index == state.currentParagraphIndex;
                   if (!isActiveParagraph) {
-                    // static rendering
                     return Container(
                       key: _paraKeys[index],
                       padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Text(paragraph),
+                      child: Text(
+                        paragraph,
+                        style: TextStyle(
+                          color: mutedTextColor,
+                          fontSize: state.fontSize,
+                          height: state.lineSpacing,
+                        ),
+                      ),
                     );
                   }
 
-                  // active paragraph: split into words and highlight active word
                   final words = paragraph.split(RegExp(r"\s+"));
                   final paraStart = start;
                   final activeWordInPara = state.currentWordIndex - paraStart;
@@ -88,18 +109,31 @@ class _ReadingPageState extends State<ReadingPage> {
                         text: words[i],
                         style: TextStyle(
                           backgroundColor: isActive
-                              ? Colors.orangeAccent
+                              ? Colors.amberAccent
                               : Colors.transparent,
-                          color: isActive ? Colors.black : Colors.black87,
+                          color: isActive
+                              ? (isDarkMode ? Colors.black : Colors.black)
+                              : textColor,
                           fontWeight: isActive
                               ? FontWeight.bold
                               : FontWeight.normal,
-                          fontSize: 20,
+                          fontSize: state.fontSize,
+                          height: state.lineSpacing,
                         ),
                       ),
                     );
-                    if (i != words.length - 1)
-                      spans.add(const TextSpan(text: ' '));
+                    if (i != words.length - 1) {
+                      spans.add(
+                        TextSpan(
+                          text: ' ',
+                          style: TextStyle(
+                            color: textColor,
+                            fontSize: state.fontSize,
+                            height: state.lineSpacing,
+                          ),
+                        ),
+                      );
+                    }
                   }
 
                   return Container(
@@ -107,33 +141,159 @@ class _ReadingPageState extends State<ReadingPage> {
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: RichText(
                       text: TextSpan(
-                        style: const TextStyle(
-                          color: Colors.black,
-                          fontSize: 18,
+                        style: TextStyle(
+                          color: textColor,
+                          fontSize: state.fontSize,
+                          height: state.lineSpacing,
                         ),
                         children: spans,
                       ),
                     ),
                   );
                 },
-              );
-            },
-          ),
-        ),
-        bottomNavigationBar: _buildControls(),
+              ),
+            ),
+            bottomNavigationBar: _buildControls(textColor, backgroundColor),
+          );
+        },
       ),
     );
   }
 
-  Widget _buildControls() {
+  void _showVisualSettingsSheet(
+    BuildContext context,
+    ReadingEngineState state,
+  ) {
+    var localWpm = state.wpm.toDouble();
+    var localFontSize = state.fontSize;
+    var localLineSpacing = state.lineSpacing;
+    var localDarkMode = state.isDarkMode;
+
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setLocalState) {
+            final onSurfaceColor = localDarkMode
+                ? Colors.white
+                : Colors.black87;
+            final sheetColor = localDarkMode ? Colors.black : Colors.white;
+
+            return Container(
+              color: sheetColor,
+              padding: const EdgeInsets.all(16),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Reading Settings',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: onSurfaceColor,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'WPM: ${localWpm.toInt()}',
+                      style: TextStyle(color: onSurfaceColor),
+                    ),
+                    Slider(
+                      min: 150,
+                      max: 1000,
+                      value: localWpm,
+                      onChanged: (v) {
+                        setLocalState(() {
+                          localWpm = v;
+                        });
+                        _bloc.add(SetWpmEvent(v.toInt()));
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Font Size: ${localFontSize.toStringAsFixed(1)}',
+                      style: TextStyle(color: onSurfaceColor),
+                    ),
+                    Slider(
+                      min: 12,
+                      max: 48,
+                      value: localFontSize,
+                      onChanged: (v) {
+                        setLocalState(() {
+                          localFontSize = v;
+                        });
+                        _bloc.add(
+                          UpdateVisualSettingsEvent(
+                            fontSize: v,
+                            lineSpacing: localLineSpacing,
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Line Spacing: ${localLineSpacing.toStringAsFixed(2)}',
+                      style: TextStyle(color: onSurfaceColor),
+                    ),
+                    Slider(
+                      min: 1,
+                      max: 3,
+                      value: localLineSpacing,
+                      onChanged: (v) {
+                        setLocalState(() {
+                          localLineSpacing = v;
+                        });
+                        _bloc.add(
+                          UpdateVisualSettingsEvent(
+                            fontSize: localFontSize,
+                            lineSpacing: v,
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'AMOLED Dark Mode',
+                            style: TextStyle(color: onSurfaceColor),
+                          ),
+                        ),
+                        Switch(
+                          value: localDarkMode,
+                          onChanged: (v) {
+                            setLocalState(() {
+                              localDarkMode = v;
+                            });
+                            _bloc.add(ToggleThemeEvent(v));
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildControls(Color textColor, Color backgroundColor) {
     return BlocBuilder<ReadingEngineBloc, ReadingEngineState>(
       builder: (context, state) {
         return SafeArea(
-          child: Padding(
+          child: Container(
+            color: backgroundColor,
             padding: const EdgeInsets.all(8.0),
             child: Row(
               children: [
                 IconButton(
+                  color: textColor,
                   icon: Icon(state.isPlaying ? Icons.pause : Icons.play_arrow),
                   onPressed: () {
                     if (state.isPlaying) {
@@ -144,16 +304,7 @@ class _ReadingPageState extends State<ReadingPage> {
                   },
                 ),
                 const SizedBox(width: 8),
-                Expanded(
-                  child: Slider(
-                    min: 150,
-                    max: 1000,
-                    value: state.wpm.toDouble(),
-                    onChanged: (v) => _bloc.add(SetWpmEvent(v.toInt())),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text('${state.wpm} WPM'),
+                Text('${state.wpm} WPM', style: TextStyle(color: textColor)),
               ],
             ),
           ),

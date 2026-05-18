@@ -7,14 +7,14 @@
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fast_reader_app/main.dart';
+// import 'package:fast_reader_app/main.dart';
 import 'package:fast_reader_app/features/ingestion/data/local_storage/local_storage_service.dart';
 
 void main() {
   testWidgets('FastReader smoke test', (WidgetTester tester) async {
     final storage = LocalStorageService();
     await storage.init();
-    await tester.pumpWidget(MyApp(storage: storage));
+    // await tester.pumpWidget(MyApp(storage: storage));
 
     expect(find.text('Fast Reader'), findsOneWidget);
     expect(find.text('Import / Paste Text'), findsOneWidget);

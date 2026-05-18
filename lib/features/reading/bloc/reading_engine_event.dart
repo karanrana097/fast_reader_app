@@ -16,6 +16,21 @@ class SetWpmEvent extends ReadingEngineEvent {
   SetWpmEvent(this.wpm);
 }
 
+class UpdateVisualSettingsEvent extends ReadingEngineEvent {
+  final double fontSize;
+  final double lineSpacing;
+
+  UpdateVisualSettingsEvent({
+    required this.fontSize,
+    required this.lineSpacing,
+  });
+}
+
+class ToggleThemeEvent extends ReadingEngineEvent {
+  final bool isDarkMode;
+  ToggleThemeEvent(this.isDarkMode);
+}
+
 class ResetEvent extends ReadingEngineEvent {}
 
 class JumpToEvent extends ReadingEngineEvent {

@@ -9,6 +9,9 @@ class ReadingEngineState extends Equatable {
   final int currentParagraphIndex;
   final bool isPlaying;
   final int wpm;
+  final double fontSize;
+  final double lineSpacing;
+  final bool isDarkMode;
 
   const ReadingEngineState({
     required this.paragraphs,
@@ -19,6 +22,9 @@ class ReadingEngineState extends Equatable {
     required this.currentParagraphIndex,
     required this.isPlaying,
     required this.wpm,
+    required this.fontSize,
+    required this.lineSpacing,
+    required this.isDarkMode,
   });
 
   factory ReadingEngineState.initial() => ReadingEngineState(
@@ -30,6 +36,9 @@ class ReadingEngineState extends Equatable {
     currentParagraphIndex: 0,
     isPlaying: false,
     wpm: 300,
+    fontSize: 20,
+    lineSpacing: 1.5,
+    isDarkMode: false,
   );
 
   ReadingEngineState copyWith({
@@ -41,6 +50,9 @@ class ReadingEngineState extends Equatable {
     int? currentParagraphIndex,
     bool? isPlaying,
     int? wpm,
+    double? fontSize,
+    double? lineSpacing,
+    bool? isDarkMode,
   }) {
     return ReadingEngineState(
       paragraphs: paragraphs ?? this.paragraphs,
@@ -53,6 +65,9 @@ class ReadingEngineState extends Equatable {
           currentParagraphIndex ?? this.currentParagraphIndex,
       isPlaying: isPlaying ?? this.isPlaying,
       wpm: wpm ?? this.wpm,
+      fontSize: fontSize ?? this.fontSize,
+      lineSpacing: lineSpacing ?? this.lineSpacing,
+      isDarkMode: isDarkMode ?? this.isDarkMode,
     );
   }
 
@@ -66,5 +81,8 @@ class ReadingEngineState extends Equatable {
     currentParagraphIndex,
     isPlaying,
     wpm,
+    fontSize,
+    lineSpacing,
+    isDarkMode,
   ];
 }
