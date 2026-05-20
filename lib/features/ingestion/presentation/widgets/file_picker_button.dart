@@ -17,15 +17,36 @@ class FilePickerButton extends StatelessWidget {
       icon: const Icon(Icons.attach_file),
       label: const Text('Pick file'),
       onPressed: () async {
-        FilePickerResult? result = await FilePicker.pickFiles(
-          type: FileType.custom,
-          allowedExtensions: ['txt', 'pdf', 'docx'],
-          allowMultiple: false,
-        );
+        try {
+          FilePickerResult? result = await FilePicker.pickFiles(
+            type: FileType.custom,
+            allowedExtensions: ['txt', 'pdf', 'docx'],
+            allowMultiple: false,
+            withData: false,
+            withReadStream: false,
+          );
 
-        if (result != null && result.files.single.path != null) {
-          final file = File(result.files.single.path!);
-          onPicked(file);
+          if (result != null) {
+            final filePath = result.files.single.path;
+            if (filePath != null && filePath.isNotEmpty) {
+              final file = File(filePath);
+              if (file.existsSync()) {
+                onPicked(file);
+              } else {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('File not found')),
+                  );
+                }
+              }
+            }
+          }
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Error picking file: $e')),
+            );
+          }
         }
       },
     );

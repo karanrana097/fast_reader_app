@@ -49,10 +49,15 @@ class TextIngestionService {
     }
 
     if (ext == '.pdf') {
-      // Note: pdfrx is primarily a PDF viewer library.
-      // For text extraction, we return a placeholder message.
-      // Consider using 'pdf' package or implementing OCR for full text extraction.
-      return 'PDF support requires additional configuration. Please paste or upload text directly.';
+      // PDF support requires additional native/library support
+      return 'PDF File Selected\n\n'
+          'To use this PDF, please:\n\n'
+          '1. Copy the text from the PDF and paste it here\n'
+          '2. Use an online PDF-to-text converter\n'
+          '3. Save the PDF content as a .txt file\n\n'
+          'Current file: ${p.basename(file.path)}\n'
+          'Size: ${(await file.length()) ~/ 1024} KB\n\n'
+          'Please convert this file to text format and try again.';
     }
 
     if (ext == '.docx') {
@@ -60,7 +65,7 @@ class TextIngestionService {
       final archive = ZipDecoder().decodeBytes(bytes);
       final entry = archive.files.firstWhere(
         (f) => f.name.toLowerCase() == 'word/document.xml',
-        orElse: () => ArchiveFile('', 0, null),
+        orElse: () => ArchiveFile('', 0, []),
       );
       if (entry.content == null) return '';
       final xmlString = utf8.decode(entry.content as List<int>);

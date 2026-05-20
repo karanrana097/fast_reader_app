@@ -11,8 +11,8 @@ class FocusReaderView extends StatelessWidget {
     required this.isDarkMode,
   });
 
-  /// Calculate the Optimal Recognition Point (ORP) index for a word
-  static int _calculateORP(String word) {
+  /// Calculate the Optimal Recognition Point (ORP) index for a word core.
+  static int calculateOrpIndex(String word) {
     final length = word.length;
     if (length <= 1) return 0;
     if (length <= 5) return 1;
@@ -28,7 +28,14 @@ class FocusReaderView extends StatelessWidget {
     }
 
     final word = state.words[state.currentWordIndex];
-    final orpIndex = _calculateORP(word);
+    final wordMatch = RegExp(
+      r'^(\W*)(.*?)(\W*)$',
+      unicode: true,
+    ).firstMatch(word);
+    final leadingPunctuation = wordMatch?.group(1) ?? '';
+    final coreWord = wordMatch?.group(2) ?? word;
+    final trailingPunctuation = wordMatch?.group(3) ?? '';
+    final orpIndex = calculateOrpIndex(coreWord.isEmpty ? word : coreWord);
     final textColor = isDarkMode ? Colors.white : Colors.black87;
     final backgroundColor = isDarkMode ? Colors.black : Colors.white;
 
@@ -59,7 +66,13 @@ class FocusReaderView extends StatelessWidget {
             Center(
               child: RichText(
                 text: TextSpan(
-                  children: _buildHighlightedWord(word, orpIndex, textColor),
+                  children: _buildHighlightedWord(
+                    leadingPunctuation: leadingPunctuation,
+                    coreWord: coreWord,
+                    trailingPunctuation: trailingPunctuation,
+                    orpIndex: orpIndex,
+                    textColor: textColor,
+                  ),
                   style: TextStyle(
                     fontSize: state.fontSize + 8,
                     fontWeight: FontWeight.bold,
@@ -78,18 +91,29 @@ class FocusReaderView extends StatelessWidget {
   }
 
   /// Build the word with ORP character highlighted in red
-  List<TextSpan> _buildHighlightedWord(
-    String word,
-    int orpIndex,
-    Color textColor,
-  ) {
+  List<TextSpan> _buildHighlightedWord({
+    required String leadingPunctuation,
+    required String coreWord,
+    required String trailingPunctuation,
+    required int orpIndex,
+    required Color textColor,
+  }) {
     final spans = <TextSpan>[];
 
-    for (int i = 0; i < word.length; i++) {
+    for (var i = 0; i < leadingPunctuation.length; i++) {
+      spans.add(
+        TextSpan(
+          text: leadingPunctuation[i],
+          style: TextStyle(color: textColor, fontSize: state.fontSize + 8),
+        ),
+      );
+    }
+
+    for (var i = 0; i < coreWord.length; i++) {
       if (i == orpIndex) {
         spans.add(
           TextSpan(
-            text: word[i],
+            text: coreWord[i],
             style: TextStyle(
               color: Colors.red,
               fontWeight: FontWeight.bold,
@@ -100,11 +124,20 @@ class FocusReaderView extends StatelessWidget {
       } else {
         spans.add(
           TextSpan(
-            text: word[i],
+            text: coreWord[i],
             style: TextStyle(color: textColor, fontSize: state.fontSize + 8),
           ),
         );
       }
+    }
+
+    for (var i = 0; i < trailingPunctuation.length; i++) {
+      spans.add(
+        TextSpan(
+          text: trailingPunctuation[i],
+          style: TextStyle(color: textColor, fontSize: state.fontSize + 8),
+        ),
+      );
     }
 
     return spans;

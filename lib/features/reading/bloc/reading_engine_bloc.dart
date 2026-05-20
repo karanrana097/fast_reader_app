@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
@@ -39,7 +40,10 @@ class ReadingEngineBloc extends Bloc<ReadingEngineEvent, ReadingEngineState> {
     var idx = 0;
     for (final p in paragraphs) {
       paragraphStartIndices.add(idx);
-      final ws = p.split(RegExp(r"\s+"));
+      final ws = p
+          .split(RegExp(r"\s+"))
+          .where((word) => word.isNotEmpty)
+          .toList();
       words.addAll(ws);
       idx += ws.length;
     }
@@ -145,31 +149,68 @@ class ReadingEngineBloc extends Bloc<ReadingEngineEvent, ReadingEngineState> {
   }
 
   int _computeDelayForCurrentWord() {
-    final baseDelay = (60.0 / state.wpm) * 1000.0;
     if (state.currentWordIndex < 0 ||
         state.currentWordIndex >= state.words.length) {
-      return baseDelay.toInt();
+      return computeNaturalDelayMs(
+        word: '',
+        wpm: state.wpm,
+        mode: state.readingMode,
+      );
     }
-    final word = state.words[state.currentWordIndex];
+    return computeNaturalDelayMs(
+      word: state.words[state.currentWordIndex],
+      wpm: state.wpm,
+      mode: state.readingMode,
+    );
+  }
 
-    // Apply word weighting based on length for more natural reading
-    double multiplier = 1.0;
-    if (state.readingMode == ReadingMode.focus) {
-      if (word.length > 8) {
-        multiplier = 1.2; // Long words need more time
-      } else if (word.length < 3) {
-        multiplier = 0.8; // Short words are faster
-      }
+  static int computeNaturalDelayMs({
+    required String word,
+    required int wpm,
+    required ReadingMode mode,
+  }) {
+    final safeWpm = math.max(1, wpm);
+    final baseDelayMs = 60000 / safeWpm;
+    final trimmedWord = word.trim();
+    if (trimmedWord.isEmpty) {
+      return baseDelayMs.round();
     }
 
-    // Apply punctuation delay
-    if (word.endsWith('.') ||
-        word.endsWith(',') ||
-        word.endsWith('?') ||
-        word.endsWith('!')) {
-      return (baseDelay * 1.8 * multiplier).toInt();
+    final coreWord = trimmedWord.replaceAll(
+      RegExp(r'^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$', unicode: true),
+      '',
+    );
+    final referenceWord = coreWord.isEmpty ? trimmedWord : coreWord;
+    final wordLength = referenceWord.length;
+
+    double lengthMultiplier = 1.0;
+    if (wordLength <= 2) {
+      lengthMultiplier = 0.82;
+    } else if (wordLength >= 10) {
+      lengthMultiplier = 1.18;
+    } else if (wordLength >= 7) {
+      lengthMultiplier = 1.08;
     }
-    return (baseDelay * multiplier).toInt();
+
+    double punctuationMultiplier = 1.0;
+    final sentenceEnd =
+        trimmedWord.endsWith('.') ||
+        trimmedWord.endsWith('!') ||
+        trimmedWord.endsWith('?');
+    final clauseBreak =
+        trimmedWord.endsWith(',') ||
+        trimmedWord.endsWith(';') ||
+        trimmedWord.endsWith(':');
+    if (sentenceEnd) {
+      punctuationMultiplier = 1.8;
+    } else if (clauseBreak) {
+      punctuationMultiplier = 1.28;
+    }
+
+    final modeMultiplier = mode == ReadingMode.focus ? 1.04 : 1.0;
+    final delayMs =
+        baseDelayMs * lengthMultiplier * punctuationMultiplier * modeMultiplier;
+    return math.max(35, delayMs.round());
   }
 
   @override

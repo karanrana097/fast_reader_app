@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fast_reader_app/features/reading/bloc/reading_engine_bloc.dart';
+import 'package:fast_reader_app/features/reading/presentation/widgets/focus_reader_view.dart';
 
 void main() {
   group('Focus Mode (RSVP + ORP) Tests', () {
@@ -13,7 +14,8 @@ void main() {
       readingBloc.close();
     });
 
-    test('Initial state has teleprompter mode', () {
+    test('Initial state uses the 300 WPM visual-first default', () {
+      expect(readingBloc.state.wpm, 300);
       expect(readingBloc.state.readingMode, ReadingMode.teleprompter);
     });
 
@@ -43,7 +45,7 @@ void main() {
     test('WPM setting works correctly', () async {
       readingBloc.add(LoadDocumentEvent(['Test paragraph.']));
       await Future.delayed(const Duration(milliseconds: 100));
-      
+
       readingBloc.add(SetWpmEvent(500));
       await Future.delayed(const Duration(milliseconds: 100));
 
@@ -53,10 +55,10 @@ void main() {
     test('Mode setting and WPM setting are independent', () async {
       readingBloc.add(LoadDocumentEvent(['Test paragraph.']));
       await Future.delayed(const Duration(milliseconds: 100));
-      
+
       readingBloc.add(SetWpmEvent(500));
       await Future.delayed(const Duration(milliseconds: 100));
-      
+
       readingBloc.add(ToggleReadingModeEvent(ReadingMode.focus));
       await Future.delayed(const Duration(milliseconds: 100));
 
@@ -66,18 +68,33 @@ void main() {
   });
 
   group('ORP Calculation Tests', () {
-    test('ORP index calculation follows spec', () {
-      // 0–1 chars: index 0
-      // 2–5 chars: index 1
-      // 6–9 chars: index 2
-      // 10–13 chars: index 3
-      // > 13 chars: index 4
+    test('ORP index calculation follows the anchor spec', () {
+      expect(FocusReaderView.calculateOrpIndex('a'), 0);
+      expect(FocusReaderView.calculateOrpIndex('read'), 1);
+      expect(FocusReaderView.calculateOrpIndex('reading'), 2);
+      expect(FocusReaderView.calculateOrpIndex('production'), 3);
+      expect(FocusReaderView.calculateOrpIndex('internationally'), 4);
+    });
 
-      expect(1 <= 1, true); // length 1
-      expect(2 <= 5 && 2 > 1, true); // length 2-5
-      expect(6 <= 9 && 6 > 5, true); // length 6-9
-      expect(10 <= 13 && 10 > 9, true); // length 10-13
-      expect(14 > 13, true); // length 14+
+    test('Natural delay weights punctuation and long words', () {
+      final shortPlain = ReadingEngineBloc.computeNaturalDelayMs(
+        word: 'go',
+        wpm: 300,
+        mode: ReadingMode.teleprompter,
+      );
+      final longWord = ReadingEngineBloc.computeNaturalDelayMs(
+        word: 'international',
+        wpm: 300,
+        mode: ReadingMode.teleprompter,
+      );
+      final sentenceEnd = ReadingEngineBloc.computeNaturalDelayMs(
+        word: 'pause.',
+        wpm: 300,
+        mode: ReadingMode.teleprompter,
+      );
+
+      expect(longWord, greaterThan(shortPlain));
+      expect(sentenceEnd, greaterThan(longWord));
     });
   });
 }
