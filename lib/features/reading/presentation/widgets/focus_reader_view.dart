@@ -42,13 +42,6 @@ class FocusReaderView extends StatelessWidget {
     
     final orpIndex = calculateOrpIndex(coreWord.isEmpty ? word : coreWord);
 
-    // Split the word into Left side, ORP center character, and Right side.
-    // This allows alignment of the ORP character strictly at the horizontal center,
-    // which prevents the user's eyes from scanning left-to-right as words change size.
-    final leftText = leadingPunctuation + (coreWord.isNotEmpty ? coreWord.substring(0, orpIndex) : '');
-    final orpChar = coreWord.isNotEmpty ? coreWord[orpIndex] : '';
-    final rightText = (coreWord.isNotEmpty ? coreWord.substring(orpIndex + 1) : '') + trailingPunctuation;
-
     return Container(
       color: backgroundColor,
       child: Center(
@@ -68,9 +61,10 @@ class FocusReaderView extends StatelessWidget {
               ),
               const SizedBox(height: 16),
 
-              // Visual Frame with horizontal divider lines
+              // Visual Frame with horizontal divider lines containing centered continuous word
               Container(
-                padding: const EdgeInsets.symmetric(vertical: 24),
+                padding: const EdgeInsets.symmetric(vertical: 28),
+                width: double.infinity,
                 decoration: BoxDecoration(
                   border: Border.symmetric(
                     horizontal: BorderSide(
@@ -81,54 +75,24 @@ class FocusReaderView extends StatelessWidget {
                     ),
                   ),
                 ),
-                child: Row(
-                  children: [
-                    // Left Side: Right-Aligned
-                    Expanded(
-                      child: Text(
-                        leftText,
-                        textAlign: TextAlign.right,
-                        style: TextStyle(
-                          fontSize: state.fontSize + 12,
-                          fontWeight: FontWeight.w700,
-                          color: textColor.withValues(alpha: 0.9),
-                        ),
+                child: Center(
+                  child: RichText(
+                    textAlign: TextAlign.center,
+                    text: TextSpan(
+                      style: TextStyle(
+                        fontSize: state.fontSize + 12,
+                        fontWeight: FontWeight.bold,
+                        color: textColor,
+                      ),
+                      children: _buildHighlightedWord(
+                        leadingPunctuation: leadingPunctuation,
+                        coreWord: coreWord,
+                        trailingPunctuation: trailingPunctuation,
+                        orpIndex: orpIndex,
+                        textColor: textColor,
                       ),
                     ),
-
-                    // ORP Character: Fixed width & Centered
-                    Container(
-                      width: 36,
-                      alignment: Alignment.center,
-                      child: Text(
-                        orpChar,
-                        style: TextStyle(
-                          fontSize: state.fontSize + 16,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.redAccent,
-                          shadows: [
-                            Shadow(
-                              color: Colors.redAccent.withValues(alpha: 0.4),
-                              blurRadius: 8,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    // Right Side: Left-Aligned
-                    Expanded(
-                      child: Text(
-                        rightText,
-                        textAlign: TextAlign.left,
-                        style: TextStyle(
-                          fontSize: state.fontSize + 12,
-                          fontWeight: FontWeight.w700,
-                          color: textColor.withValues(alpha: 0.9),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
@@ -147,6 +111,63 @@ class FocusReaderView extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Build the word with ORP character highlighted in red
+  List<TextSpan> _buildHighlightedWord({
+    required String leadingPunctuation,
+    required String coreWord,
+    required String trailingPunctuation,
+    required int orpIndex,
+    required Color textColor,
+  }) {
+    final spans = <TextSpan>[];
+
+    for (var i = 0; i < leadingPunctuation.length; i++) {
+      spans.add(
+        TextSpan(
+          text: leadingPunctuation[i],
+          style: TextStyle(color: textColor.withValues(alpha: 0.8)),
+        ),
+      );
+    }
+
+    for (var i = 0; i < coreWord.length; i++) {
+      if (i == orpIndex) {
+        spans.add(
+          TextSpan(
+            text: coreWord[i],
+            style: TextStyle(
+              color: Colors.redAccent,
+              fontWeight: FontWeight.w900,
+              shadows: [
+                Shadow(
+                  color: Colors.redAccent.withValues(alpha: 0.4),
+                  blurRadius: 8,
+                ),
+              ],
+            ),
+          ),
+        );
+      } else {
+        spans.add(
+          TextSpan(
+            text: coreWord[i],
+          ),
+        );
+      }
+    }
+
+    for (var i = 0; i < trailingPunctuation.length; i++) {
+      spans.add(
+        TextSpan(
+          text: trailingPunctuation[i],
+          style: TextStyle(color: textColor.withValues(alpha: 0.8)),
+        ),
+      );
+    }
+
+    return spans;
   }
 
   Widget _buildEmptyState(Color backgroundColor, Color textColor) {

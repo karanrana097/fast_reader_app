@@ -15,6 +15,10 @@ class ReadingEngineBloc extends Bloc<ReadingEngineEvent, ReadingEngineState> {
   Duration _accumulated = Duration.zero;
   bool _tickerActive = false;
 
+  // Track auto-acceleration progress
+  Duration _timeAccumulatedForAcceleration = Duration.zero;
+  int _paragraphsReadSinceLastAcceleration = 0;
+
   ReadingEngineBloc({Ticker? ticker}) : super(ReadingEngineState.initial()) {
     _ticker = ticker ?? Ticker(_handleTick);
     _ticker.muted = true;
@@ -29,6 +33,7 @@ class ReadingEngineBloc extends Bloc<ReadingEngineEvent, ReadingEngineState> {
     on<ToggleReadingModeEvent>(_onToggleReadingMode);
     on<ResetEvent>(_onReset);
     on<JumpToEvent>(_onJumpTo);
+    on<UpdateAccelerationSettingsEvent>(_onUpdateAccelerationSettings);
   }
 
   void _onLoadDocument(
@@ -75,6 +80,8 @@ class ReadingEngineBloc extends Bloc<ReadingEngineEvent, ReadingEngineState> {
         documentId: event.documentId,
       ),
     );
+    _timeAccumulatedForAcceleration = Duration.zero;
+    _paragraphsReadSinceLastAcceleration = 0;
   }
 
   void _onPlay(PlayEvent event, Emitter<ReadingEngineState> emit) {
@@ -87,6 +94,9 @@ class ReadingEngineBloc extends Bloc<ReadingEngineEvent, ReadingEngineState> {
 
     _lastTick = Duration.zero;
     _accumulated = Duration.zero;
+    _timeAccumulatedForAcceleration = Duration.zero;
+    _paragraphsReadSinceLastAcceleration = 0;
+
     _ticker.muted = false;
     _ticker.start();
     _tickerActive = true;
@@ -98,6 +108,37 @@ class ReadingEngineBloc extends Bloc<ReadingEngineEvent, ReadingEngineState> {
     final delta = elapsed - _lastTick;
     _lastTick = elapsed;
     _accumulated += delta;
+
+    if (state.isAutoAccelerationEnabled &&
+        state.accelerationTrigger != AccelerationTrigger.everyParagraph) {
+      _timeAccumulatedForAcceleration += delta;
+      
+      int intervalSeconds = 30;
+      switch (state.accelerationTrigger) {
+        case AccelerationTrigger.everySecond:
+          intervalSeconds = 1;
+          break;
+        case AccelerationTrigger.every5Seconds:
+          intervalSeconds = 5;
+          break;
+        case AccelerationTrigger.every10Seconds:
+          intervalSeconds = 10;
+          break;
+        case AccelerationTrigger.every30Seconds:
+          intervalSeconds = 30;
+          break;
+        default:
+          break;
+      }
+      
+      final intervalMs = intervalSeconds * 1000;
+      if (_timeAccumulatedForAcceleration.inMilliseconds >= intervalMs) {
+        _timeAccumulatedForAcceleration = Duration.zero;
+        final newWpm = (state.wpm + state.accelerationStep).clamp(150, 1000);
+        add(SetWpmEvent(newWpm));
+      }
+    }
+
     final delayMs = _computeDelayForCurrentWord();
     if (_accumulated.inMilliseconds >= delayMs) {
       _accumulated = Duration.zero;
@@ -113,6 +154,10 @@ class ReadingEngineBloc extends Bloc<ReadingEngineEvent, ReadingEngineState> {
     _ticker.muted = true;
     _ticker.stop();
     _tickerActive = false;
+
+    _timeAccumulatedForAcceleration = Duration.zero;
+    _paragraphsReadSinceLastAcceleration = 0;
+
     emit(state.copyWith(isPlaying: false));
     if (state.documentId != null) {
       LocalStorageService().saveProgress(state.documentId!, state.currentWordIndex);
@@ -120,6 +165,8 @@ class ReadingEngineBloc extends Bloc<ReadingEngineEvent, ReadingEngineState> {
   }
 
   void _onSetWpm(SetWpmEvent event, Emitter<ReadingEngineState> emit) {
+    _timeAccumulatedForAcceleration = Duration.zero;
+    _paragraphsReadSinceLastAcceleration = 0;
     emit(state.copyWith(wpm: event.wpm));
   }
 
@@ -150,6 +197,8 @@ class ReadingEngineBloc extends Bloc<ReadingEngineEvent, ReadingEngineState> {
     _ticker.muted = true;
     _ticker.stop();
     _tickerActive = false;
+    _timeAccumulatedForAcceleration = Duration.zero;
+    _paragraphsReadSinceLastAcceleration = 0;
     emit(state.copyWith(isPlaying: false, currentWordIndex: 0, currentParagraphIndex: 0));
     if (state.documentId != null) {
       LocalStorageService().saveProgress(state.documentId!, 0);
@@ -158,6 +207,8 @@ class ReadingEngineBloc extends Bloc<ReadingEngineEvent, ReadingEngineState> {
 
   void _onJumpTo(JumpToEvent event, Emitter<ReadingEngineState> emit) {
     final idx = event.index.clamp(0, state.totalWords - 1);
+    final isSequential = idx == state.currentWordIndex + 1;
+
     // find paragraph index
     var para = 0;
     for (var i = 0; i < state.paragraphStartIndices.length; i++) {
@@ -170,7 +221,30 @@ class ReadingEngineBloc extends Bloc<ReadingEngineEvent, ReadingEngineState> {
         break;
       }
     }
-    emit(state.copyWith(currentWordIndex: idx, currentParagraphIndex: para));
+
+    int targetWpm = state.wpm;
+
+    if (state.isAutoAccelerationEnabled && isSequential) {
+      if (state.accelerationTrigger == AccelerationTrigger.everyParagraph) {
+        if (para == state.currentParagraphIndex + 1) {
+          _paragraphsReadSinceLastAcceleration++;
+          if (_paragraphsReadSinceLastAcceleration >= 1) {
+            _paragraphsReadSinceLastAcceleration = 0;
+            targetWpm = (state.wpm + state.accelerationStep).clamp(150, 1000);
+          }
+        }
+      }
+    } else if (!isSequential) {
+      _timeAccumulatedForAcceleration = Duration.zero;
+      _paragraphsReadSinceLastAcceleration = 0;
+    }
+
+    emit(state.copyWith(
+      currentWordIndex: idx,
+      currentParagraphIndex: para,
+      wpm: targetWpm,
+    ));
+
     if (state.documentId != null) {
       final isNearEnd = idx == state.totalWords - 1;
       final isManualJump = !_tickerActive;
@@ -179,6 +253,17 @@ class ReadingEngineBloc extends Bloc<ReadingEngineEvent, ReadingEngineState> {
         LocalStorageService().saveProgress(state.documentId!, idx);
       }
     }
+  }
+
+  void _onUpdateAccelerationSettings(
+    UpdateAccelerationSettingsEvent event,
+    Emitter<ReadingEngineState> emit,
+  ) {
+    emit(state.copyWith(
+      isAutoAccelerationEnabled: event.isAutoAccelerationEnabled ?? state.isAutoAccelerationEnabled,
+      accelerationStep: event.accelerationStep ?? state.accelerationStep,
+      accelerationTrigger: event.accelerationTrigger ?? state.accelerationTrigger,
+    ));
   }
 
   int _computeDelayForCurrentWord() {

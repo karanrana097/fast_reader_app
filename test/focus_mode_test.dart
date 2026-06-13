@@ -16,7 +16,7 @@ void main() {
 
     test('Initial state uses the 300 WPM visual-first default', () {
       expect(readingBloc.state.wpm, 300);
-      expect(readingBloc.state.readingMode, ReadingMode.teleprompter);
+      expect(readingBloc.state.readingMode, ReadingMode.focus);
     });
 
     test('Can toggle reading mode', () async {
@@ -76,6 +76,50 @@ void main() {
 
       expect(readingBloc.state.wpm, 500);
       expect(readingBloc.state.readingMode, ReadingMode.focus);
+    });
+
+    test('Auto-acceleration settings update correctly', () async {
+      readingBloc.add(UpdateAccelerationSettingsEvent(
+        isAutoAccelerationEnabled: true,
+        accelerationStep: 25,
+        accelerationTrigger: AccelerationTrigger.everyParagraph,
+      ));
+      await Future.delayed(const Duration(milliseconds: 100));
+
+      expect(readingBloc.state.isAutoAccelerationEnabled, true);
+      expect(readingBloc.state.accelerationStep, 25);
+      expect(readingBloc.state.accelerationTrigger, AccelerationTrigger.everyParagraph);
+    });
+
+    test('Auto-acceleration triggers speed increase on paragraph boundaries', () async {
+      final paragraphs = [
+        'First paragraph.',
+        'Second paragraph.',
+        'Third paragraph.',
+      ];
+      readingBloc.add(LoadDocumentEvent(paragraphs));
+      await Future.delayed(const Duration(milliseconds: 100));
+
+      readingBloc.add(UpdateAccelerationSettingsEvent(
+        isAutoAccelerationEnabled: true,
+        accelerationStep: 15,
+        accelerationTrigger: AccelerationTrigger.everyParagraph,
+      ));
+      await Future.delayed(const Duration(milliseconds: 100));
+
+      final initialWpm = readingBloc.state.wpm;
+
+      // First paragraph ends at index 1 (word 0, 1). Word index 2 starts second paragraph.
+      // Let's sequential jump to index 1 (same paragraph)
+      readingBloc.add(JumpToEvent(1));
+      await Future.delayed(const Duration(milliseconds: 5));
+      expect(readingBloc.state.wpm, initialWpm);
+
+      // Jump sequentially to index 2 (paragraph 1)
+      readingBloc.add(JumpToEvent(2));
+      await Future.delayed(const Duration(milliseconds: 100));
+
+      expect(readingBloc.state.wpm, initialWpm + 15);
     });
   });
 

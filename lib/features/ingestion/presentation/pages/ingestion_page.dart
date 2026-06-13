@@ -1,9 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../data/local_storage/local_storage_service.dart';
 import '../../data/models/text_document.dart';
 import '../../../reading/presentation/reading_page.dart';
+import '../../../reading/bloc/reading_engine_bloc.dart';
 import '../../services/text_ingestion_service.dart';
 import '../widgets/file_picker_button.dart';
 
@@ -144,6 +146,23 @@ class _IngestionPageState extends State<IngestionPage> {
         ),
         elevation: 0,
         backgroundColor: Colors.transparent,
+        actions: [
+          BlocBuilder<ReadingEngineBloc, ReadingEngineState>(
+            builder: (context, state) {
+              return IconButton(
+                icon: Icon(
+                  state.isDarkMode ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                ),
+                tooltip: 'Toggle Dark Mode',
+                onPressed: () {
+                  BlocProvider.of<ReadingEngineBloc>(context).add(
+                    ToggleThemeEvent(!state.isDarkMode),
+                  );
+                },
+              );
+            },
+          ),
+        ],
         flexibleSpace: Container(
           decoration: BoxDecoration(
             gradient: LinearGradient(

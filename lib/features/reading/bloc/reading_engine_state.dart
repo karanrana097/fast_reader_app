@@ -1,6 +1,13 @@
 part of 'reading_engine_bloc.dart';
 
 enum ReadingMode { teleprompter, focus }
+enum AccelerationTrigger {
+  everySecond,
+  every5Seconds,
+  every10Seconds,
+  every30Seconds,
+  everyParagraph,
+}
 
 class ReadingEngineState extends Equatable {
   final List<String> paragraphs;
@@ -16,6 +23,9 @@ class ReadingEngineState extends Equatable {
   final bool isDarkMode;
   final ReadingMode readingMode;
   final String? documentId;
+  final bool isAutoAccelerationEnabled;
+  final int accelerationStep;
+  final AccelerationTrigger accelerationTrigger;
 
   const ReadingEngineState({
     required this.paragraphs,
@@ -31,6 +41,9 @@ class ReadingEngineState extends Equatable {
     required this.isDarkMode,
     required this.readingMode,
     this.documentId,
+    required this.isAutoAccelerationEnabled,
+    required this.accelerationStep,
+    required this.accelerationTrigger,
   });
 
   factory ReadingEngineState.initial() => ReadingEngineState(
@@ -45,8 +58,11 @@ class ReadingEngineState extends Equatable {
     fontSize: 20,
     lineSpacing: 1.5,
     isDarkMode: false,
-    readingMode: ReadingMode.teleprompter,
+    readingMode: ReadingMode.focus,
     documentId: null,
+    isAutoAccelerationEnabled: false,
+    accelerationStep: 10,
+    accelerationTrigger: AccelerationTrigger.every30Seconds,
   );
 
   ReadingEngineState copyWith({
@@ -63,6 +79,9 @@ class ReadingEngineState extends Equatable {
     bool? isDarkMode,
     ReadingMode? readingMode,
     String? documentId,
+    bool? isAutoAccelerationEnabled,
+    int? accelerationStep,
+    AccelerationTrigger? accelerationTrigger,
   }) {
     return ReadingEngineState(
       paragraphs: paragraphs ?? this.paragraphs,
@@ -80,6 +99,10 @@ class ReadingEngineState extends Equatable {
       isDarkMode: isDarkMode ?? this.isDarkMode,
       readingMode: readingMode ?? this.readingMode,
       documentId: documentId ?? this.documentId,
+      isAutoAccelerationEnabled:
+          isAutoAccelerationEnabled ?? this.isAutoAccelerationEnabled,
+      accelerationStep: accelerationStep ?? this.accelerationStep,
+      accelerationTrigger: accelerationTrigger ?? this.accelerationTrigger,
     );
   }
 
@@ -98,5 +121,8 @@ class ReadingEngineState extends Equatable {
     isDarkMode,
     readingMode,
     documentId,
+    isAutoAccelerationEnabled,
+    accelerationStep,
+    accelerationTrigger,
   ];
 }

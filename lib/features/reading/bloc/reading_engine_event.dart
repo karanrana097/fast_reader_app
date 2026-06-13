@@ -49,3 +49,16 @@ class JumpToEvent extends ReadingEngineEvent {
   final int index;
   JumpToEvent(this.index);
 }
+
+class UpdateAccelerationSettingsEvent extends ReadingEngineEvent {
+  final bool? isAutoAccelerationEnabled;
+  final int? accelerationStep;
+  final AccelerationTrigger? accelerationTrigger;
+
+  UpdateAccelerationSettingsEvent({
+    this.isAutoAccelerationEnabled,
+    this.accelerationStep,
+    this.accelerationTrigger,
+  });
+}
+
