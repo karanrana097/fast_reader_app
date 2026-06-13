@@ -4,7 +4,14 @@ abstract class ReadingEngineEvent {}
 
 class LoadDocumentEvent extends ReadingEngineEvent {
   final List<String> paragraphs;
-  LoadDocumentEvent(this.paragraphs);
+  final int initialWordIndex;
+  final String? documentId;
+
+  LoadDocumentEvent(
+    this.paragraphs, {
+    this.initialWordIndex = 0,
+    this.documentId,
+  });
 }
 
 class PlayEvent extends ReadingEngineEvent {}

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:xml/xml.dart' as xml;
 import 'package:path/path.dart' as p;
+import 'package:pdfrx/pdfrx.dart';
 
 class TextSanitizer {
   /// Sanitizes raw extracted text into clean paragraphs.
@@ -49,15 +50,26 @@ class TextIngestionService {
     }
 
     if (ext == '.pdf') {
-      // PDF support requires additional native/library support
-      return 'PDF File Selected\n\n'
-          'To use this PDF, please:\n\n'
-          '1. Copy the text from the PDF and paste it here\n'
-          '2. Use an online PDF-to-text converter\n'
-          '3. Save the PDF content as a .txt file\n\n'
-          'Current file: ${p.basename(file.path)}\n'
-          'Size: ${(await file.length()) ~/ 1024} KB\n\n'
-          'Please convert this file to text format and try again.';
+      try {
+        final document = await PdfDocument.openFile(file.path);
+        final buffer = StringBuffer();
+        for (final page in document.pages) {
+          final textData = await page.loadText();
+          if (textData != null) {
+            buffer.write(textData.fullText);
+          }
+          buffer.write('\n\n');
+        }
+        await document.dispose();
+        final text = buffer.toString().trim();
+        if (text.isEmpty) {
+          return 'No selectable text found in PDF: ${p.basename(file.path)}\n\n'
+              'This may be a scanned document (images only). Please try copying the text manually or using an OCR tool.';
+        }
+        return text;
+      } catch (e) {
+        return 'Failed to extract text from PDF: $e';
+      }
     }
 
     if (ext == '.docx') {
@@ -67,7 +79,7 @@ class TextIngestionService {
         (f) => f.name.toLowerCase() == 'word/document.xml',
         orElse: () => ArchiveFile('', 0, []),
       );
-      if (entry.content == null) return '';
+      if (entry.name.isEmpty) return '';
       final xmlString = utf8.decode(entry.content as List<int>);
       final document = xml.XmlDocument.parse(xmlString);
       final buffer = StringBuffer();

@@ -42,6 +42,18 @@ void main() {
       expect(readingBloc.state.totalWords > 0, true);
     });
 
+    test('Document loads with non-zero initial word index mapped to correct paragraph', () async {
+      final paragraphs = [
+        'First paragraph has five words.',
+        'Second paragraph has another six words here.',
+      ];
+      readingBloc.add(LoadDocumentEvent(paragraphs, initialWordIndex: 6));
+      await Future.delayed(const Duration(milliseconds: 100));
+
+      expect(readingBloc.state.currentWordIndex, 6);
+      expect(readingBloc.state.currentParagraphIndex, 1);
+    });
+
     test('WPM setting works correctly', () async {
       readingBloc.add(LoadDocumentEvent(['Test paragraph.']));
       await Future.delayed(const Duration(milliseconds: 100));

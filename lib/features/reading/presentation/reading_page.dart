@@ -2,10 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../bloc/reading_engine_bloc.dart';
 import 'widgets/focus_reader_view.dart';
+import '../../ingestion/data/local_storage/local_storage_service.dart';
 
 class ReadingPage extends StatefulWidget {
   final List<String> paragraphs;
-  const ReadingPage({super.key, required this.paragraphs});
+  final String? documentId;
+
+  const ReadingPage({
+    super.key,
+    required this.paragraphs,
+    this.documentId,
+  });
 
   @override
   State<ReadingPage> createState() => _ReadingPageState();
@@ -20,7 +27,19 @@ class _ReadingPageState extends State<ReadingPage> {
   void initState() {
     super.initState();
     _bloc = ReadingEngineBloc();
-    _bloc.add(LoadDocumentEvent(widget.paragraphs));
+
+    // Fetch previous progress if documentId exists
+    int initialWordIdx = 0;
+    if (widget.documentId != null) {
+      initialWordIdx = LocalStorageService().getProgress(widget.documentId!);
+    }
+
+    _bloc.add(LoadDocumentEvent(
+      widget.paragraphs,
+      initialWordIndex: initialWordIdx,
+      documentId: widget.documentId,
+    ));
+
     _paraKeys.addAll(
       List.generate(widget.paragraphs.length, (_) => GlobalKey()),
     );
@@ -28,12 +47,20 @@ class _ReadingPageState extends State<ReadingPage> {
 
   @override
   void dispose() {
+    // Save final progress to Hive on page close/dispose
+    if (widget.documentId != null) {
+      LocalStorageService().saveProgress(
+        widget.documentId!,
+        _bloc.state.currentWordIndex,
+      );
+    }
     _bloc.close();
     _scrollController.dispose();
     super.dispose();
   }
 
   void _ensureParagraphVisible(int paraIndex) {
+    if (paraIndex < 0 || paraIndex >= _paraKeys.length) return;
     final key = _paraKeys[paraIndex];
     final ctx = key.currentContext;
     if (ctx == null) return;
@@ -42,6 +69,20 @@ class _ReadingPageState extends State<ReadingPage> {
       duration: const Duration(milliseconds: 300),
       alignment: 0.5,
     );
+  }
+
+  String _formatRemainingTime(int currentIdx, int totalWords, int wpm) {
+    if (wpm <= 0 || totalWords <= 0) return '0s left';
+    final wordsLeft = totalWords - currentIdx;
+    final double totalSeconds = (wordsLeft * 60) / wpm;
+    final minutes = totalSeconds ~/ 60;
+    final seconds = (totalSeconds % 60).round();
+
+    if (minutes > 0) {
+      return '${minutes}m ${seconds}s left';
+    } else {
+      return '${seconds}s left';
+    }
   }
 
   @override
@@ -58,24 +99,24 @@ class _ReadingPageState extends State<ReadingPage> {
           return Scaffold(
             backgroundColor: backgroundColor,
             appBar: AppBar(
-              title: const Text('Reader'),
+              title: const Text('Reader Studio'),
               backgroundColor: backgroundColor,
               foregroundColor: textColor,
+              elevation: 0,
               actions: [
                 Tooltip(
-                  message:
-                      'Switch to ${state.readingMode == ReadingMode.teleprompter ? 'Focus' : 'Teleprompter'} Mode',
+                  message: 'Switch Reading Mode',
                   child: IconButton(
                     icon: Icon(
                       state.readingMode == ReadingMode.teleprompter
-                          ? Icons.motion_photos_on
+                          ? Icons.center_focus_strong
                           : Icons.article,
                     ),
                     onPressed: () {
                       final newMode =
                           state.readingMode == ReadingMode.teleprompter
-                          ? ReadingMode.focus
-                          : ReadingMode.teleprompter;
+                              ? ReadingMode.focus
+                              : ReadingMode.teleprompter;
                       _bloc.add(ToggleReadingModeEvent(newMode));
                     },
                   ),
@@ -94,7 +135,12 @@ class _ReadingPageState extends State<ReadingPage> {
                     },
                     child: ListView.builder(
                       controller: _scrollController,
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.only(
+                        left: 18,
+                        right: 18,
+                        top: 16,
+                        bottom: 80,
+                      ),
                       itemCount: widget.paragraphs.length,
                       itemBuilder: (context, index) {
                         final paragraph = widget.paragraphs[index];
@@ -134,7 +180,7 @@ class _ReadingPageState extends State<ReadingPage> {
                                     ? Colors.amberAccent
                                     : Colors.transparent,
                                 color: isActive
-                                    ? (isDarkMode ? Colors.black : Colors.black)
+                                    ? Colors.black
                                     : textColor,
                                 fontWeight: isActive
                                     ? FontWeight.bold
@@ -175,7 +221,7 @@ class _ReadingPageState extends State<ReadingPage> {
                       },
                     ),
                   ),
-            bottomNavigationBar: _buildControls(textColor, backgroundColor),
+            bottomNavigationBar: _buildControls(state, textColor, backgroundColor),
           );
         },
       ),
@@ -193,34 +239,38 @@ class _ReadingPageState extends State<ReadingPage> {
 
     showModalBottomSheet<void>(
       context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setLocalState) {
-            final onSurfaceColor = localDarkMode
-                ? Colors.white
-                : Colors.black87;
-            final sheetColor = localDarkMode ? Colors.black : Colors.white;
+            final onSurfaceColor = localDarkMode ? Colors.white : Colors.black87;
+            final sheetColor = localDarkMode ? Colors.grey.shade900 : Colors.white;
 
             return Container(
-              color: sheetColor,
-              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: sheetColor,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+              ),
+              padding: const EdgeInsets.all(20),
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Reading Settings',
+                      'Visual Customization',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                         color: onSurfaceColor,
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     Text(
-                      'WPM: ${localWpm.toInt()}',
-                      style: TextStyle(color: onSurfaceColor),
+                      'Reading Speed: ${localWpm.toInt()} WPM',
+                      style: TextStyle(color: onSurfaceColor, fontWeight: FontWeight.w500),
                     ),
                     Slider(
                       min: 150,
@@ -233,10 +283,10 @@ class _ReadingPageState extends State<ReadingPage> {
                         _bloc.add(SetWpmEvent(v.toInt()));
                       },
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
                     Text(
-                      'Font Size: ${localFontSize.toStringAsFixed(1)}',
-                      style: TextStyle(color: onSurfaceColor),
+                      'Text Font Size: ${localFontSize.toStringAsFixed(1)} pt',
+                      style: TextStyle(color: onSurfaceColor, fontWeight: FontWeight.w500),
                     ),
                     Slider(
                       min: 12,
@@ -254,10 +304,10 @@ class _ReadingPageState extends State<ReadingPage> {
                         );
                       },
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
                     Text(
-                      'Line Spacing: ${localLineSpacing.toStringAsFixed(2)}',
-                      style: TextStyle(color: onSurfaceColor),
+                      'Line Height Spacing: ${localLineSpacing.toStringAsFixed(2)}',
+                      style: TextStyle(color: onSurfaceColor, fontWeight: FontWeight.w500),
                     ),
                     Slider(
                       min: 1,
@@ -275,13 +325,14 @@ class _ReadingPageState extends State<ReadingPage> {
                         );
                       },
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
+                    Divider(color: onSurfaceColor.withValues(alpha: 0.15)),
                     Row(
                       children: [
                         Expanded(
                           child: Text(
                             'AMOLED Dark Mode',
-                            style: TextStyle(color: onSurfaceColor),
+                            style: TextStyle(color: onSurfaceColor, fontWeight: FontWeight.w500),
                           ),
                         ),
                         Switch(
@@ -305,33 +356,96 @@ class _ReadingPageState extends State<ReadingPage> {
     );
   }
 
-  Widget _buildControls(Color textColor, Color backgroundColor) {
-    return BlocBuilder<ReadingEngineBloc, ReadingEngineState>(
-      builder: (context, state) {
-        return SafeArea(
-          child: Container(
-            color: backgroundColor,
-            padding: const EdgeInsets.all(8.0),
-            child: Row(
+  Widget _buildControls(ReadingEngineState state, Color textColor, Color backgroundColor) {
+    final wordCount = state.totalWords;
+    final currentIdx = state.currentWordIndex;
+    
+    final formattedTimeRemaining = _formatRemainingTime(currentIdx, wordCount, state.wpm);
+    final progressText = 'Word ${currentIdx + 1} of $wordCount';
+
+    return SafeArea(
+      child: Container(
+        color: backgroundColor,
+        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Row 1: Estimated remaining time & word count progress
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                IconButton(
-                  color: textColor,
-                  icon: Icon(state.isPlaying ? Icons.pause : Icons.play_arrow),
-                  onPressed: () {
-                    if (state.isPlaying) {
-                      _bloc.add(PauseEvent());
-                    } else {
-                      _bloc.add(PlayEvent());
-                    }
-                  },
+                Text(
+                  formattedTimeRemaining,
+                  style: TextStyle(color: textColor.withValues(alpha: 0.8), fontSize: 13, fontWeight: FontWeight.w600),
                 ),
-                const SizedBox(width: 8),
-                Text('${state.wpm} WPM', style: TextStyle(color: textColor)),
+                Text(
+                  progressText,
+                  style: TextStyle(color: textColor.withValues(alpha: 0.8), fontSize: 13, fontWeight: FontWeight.w600),
+                ),
               ],
             ),
-          ),
-        );
-      },
+            const SizedBox(height: 4),
+
+            // Row 2: Progress Slider (Scrubber)
+            SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 4,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+              ),
+              child: Slider(
+                min: 0,
+                max: wordCount > 0 ? (wordCount - 1).toDouble() : 0.0,
+                value: currentIdx.toDouble(),
+                onChanged: (val) {
+                  _bloc.add(JumpToEvent(val.toInt()));
+                },
+              ),
+            ),
+
+            // Row 3: Action Buttons (Play/Pause, Reset, Speed indicator)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                // Reset button
+                IconButton(
+                  color: textColor.withValues(alpha: 0.7),
+                  icon: const Icon(Icons.replay),
+                  tooltip: 'Restart from beginning',
+                  onPressed: () => _bloc.add(ResetEvent()),
+                ),
+
+                // Play / Pause in center
+                Ink(
+                  decoration: ShapeDecoration(
+                    color: textColor.withValues(alpha: 0.08),
+                    shape: const CircleBorder(),
+                  ),
+                  child: IconButton(
+                    color: textColor,
+                    iconSize: 32,
+                    icon: Icon(state.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                    onPressed: () {
+                      if (state.isPlaying) {
+                        _bloc.add(PauseEvent());
+                      } else {
+                        _bloc.add(PlayEvent());
+                      }
+                    },
+                  ),
+                ),
+
+                // Speed label indicator
+                Text(
+                  '${state.wpm} WPM',
+                  style: TextStyle(color: textColor, fontSize: 14, fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

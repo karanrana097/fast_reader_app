@@ -15,6 +15,7 @@ class ReadingEngineState extends Equatable {
   final double lineSpacing;
   final bool isDarkMode;
   final ReadingMode readingMode;
+  final String? documentId;
 
   const ReadingEngineState({
     required this.paragraphs,
@@ -29,6 +30,7 @@ class ReadingEngineState extends Equatable {
     required this.lineSpacing,
     required this.isDarkMode,
     required this.readingMode,
+    this.documentId,
   });
 
   factory ReadingEngineState.initial() => ReadingEngineState(
@@ -44,6 +46,7 @@ class ReadingEngineState extends Equatable {
     lineSpacing: 1.5,
     isDarkMode: false,
     readingMode: ReadingMode.teleprompter,
+    documentId: null,
   );
 
   ReadingEngineState copyWith({
@@ -59,6 +62,7 @@ class ReadingEngineState extends Equatable {
     double? lineSpacing,
     bool? isDarkMode,
     ReadingMode? readingMode,
+    String? documentId,
   }) {
     return ReadingEngineState(
       paragraphs: paragraphs ?? this.paragraphs,
@@ -75,6 +79,7 @@ class ReadingEngineState extends Equatable {
       lineSpacing: lineSpacing ?? this.lineSpacing,
       isDarkMode: isDarkMode ?? this.isDarkMode,
       readingMode: readingMode ?? this.readingMode,
+      documentId: documentId ?? this.documentId,
     );
   }
 
@@ -92,5 +97,6 @@ class ReadingEngineState extends Equatable {
     lineSpacing,
     isDarkMode,
     readingMode,
+    documentId,
   ];
 }

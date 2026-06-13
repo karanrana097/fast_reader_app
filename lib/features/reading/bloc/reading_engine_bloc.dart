@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/scheduler.dart';
+import '../../ingestion/data/local_storage/local_storage_service.dart';
 
 part 'reading_engine_event.dart';
 part 'reading_engine_state.dart';
@@ -47,13 +48,31 @@ class ReadingEngineBloc extends Bloc<ReadingEngineEvent, ReadingEngineState> {
       words.addAll(ws);
       idx += ws.length;
     }
+
+    final totalWords = words.length;
+    final startWordIdx = event.initialWordIndex.clamp(0, totalWords > 0 ? totalWords - 1 : 0);
+
+    var startParaIdx = 0;
+    for (var i = 0; i < paragraphStartIndices.length; i++) {
+      final start = paragraphStartIndices[i];
+      final nextStart = (i + 1 < paragraphStartIndices.length)
+          ? paragraphStartIndices[i + 1]
+          : totalWords;
+      if (startWordIdx >= start && startWordIdx < nextStart) {
+        startParaIdx = i;
+        break;
+      }
+    }
+
     emit(
       state.copyWith(
         paragraphs: paragraphs,
         words: words,
         paragraphStartIndices: paragraphStartIndices,
-        totalWords: words.length,
-        currentWordIndex: 0,
+        totalWords: totalWords,
+        currentWordIndex: startWordIdx,
+        currentParagraphIndex: startParaIdx,
+        documentId: event.documentId,
       ),
     );
   }
@@ -95,6 +114,9 @@ class ReadingEngineBloc extends Bloc<ReadingEngineEvent, ReadingEngineState> {
     _ticker.stop();
     _tickerActive = false;
     emit(state.copyWith(isPlaying: false));
+    if (state.documentId != null) {
+      LocalStorageService().saveProgress(state.documentId!, state.currentWordIndex);
+    }
   }
 
   void _onSetWpm(SetWpmEvent event, Emitter<ReadingEngineState> emit) {
@@ -128,7 +150,10 @@ class ReadingEngineBloc extends Bloc<ReadingEngineEvent, ReadingEngineState> {
     _ticker.muted = true;
     _ticker.stop();
     _tickerActive = false;
-    emit(state.copyWith(isPlaying: false, currentWordIndex: 0));
+    emit(state.copyWith(isPlaying: false, currentWordIndex: 0, currentParagraphIndex: 0));
+    if (state.documentId != null) {
+      LocalStorageService().saveProgress(state.documentId!, 0);
+    }
   }
 
   void _onJumpTo(JumpToEvent event, Emitter<ReadingEngineState> emit) {
@@ -146,6 +171,14 @@ class ReadingEngineBloc extends Bloc<ReadingEngineEvent, ReadingEngineState> {
       }
     }
     emit(state.copyWith(currentWordIndex: idx, currentParagraphIndex: para));
+    if (state.documentId != null) {
+      final isNearEnd = idx == state.totalWords - 1;
+      final isManualJump = !_tickerActive;
+      final isPeriodicSave = idx % 10 == 0;
+      if (isManualJump || isPeriodicSave || isNearEnd) {
+        LocalStorageService().saveProgress(state.documentId!, idx);
+      }
+    }
   }
 
   int _computeDelayForCurrentWord() {

@@ -1,22 +1,20 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
-
-// import 'package:fast_reader_app/main.dart';
+import 'package:fast_reader_app/main.dart';
 import 'package:fast_reader_app/features/ingestion/data/local_storage/local_storage_service.dart';
 
 void main() {
-  testWidgets('FastReader smoke test', (WidgetTester tester) async {
-    final storage = LocalStorageService();
-    await storage.init();
-    // await tester.pumpWidget(MyApp(storage: storage));
+  setUp(() async {
+    // Set up a temporary directory for Hive to isolate data store and avoid initFlutter hangs
+    final tempDir = Directory.systemTemp.createTempSync();
+    await LocalStorageService().init(testPath: tempDir.path);
+  });
 
-    expect(find.text('Fast Reader'), findsOneWidget);
-    expect(find.text('Import / Paste Text'), findsOneWidget);
+  testWidgets('FastReader smoke test', (WidgetTester tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fast Reader Studio'), findsOneWidget);
+    expect(find.text('Sanitized paragraphs preview'), findsOneWidget);
   });
 }

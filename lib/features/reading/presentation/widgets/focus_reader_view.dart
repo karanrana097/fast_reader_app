@@ -23,8 +23,11 @@ class FocusReaderView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final backgroundColor = isDarkMode ? Colors.black : Colors.white;
+    final textColor = isDarkMode ? Colors.white : Colors.black87;
+
     if (state.currentWordIndex >= state.words.length) {
-      return _buildEmptyState();
+      return _buildEmptyState(backgroundColor, textColor);
     }
 
     final word = state.words[state.currentWordIndex];
@@ -32,121 +35,121 @@ class FocusReaderView extends StatelessWidget {
       r'^(\W*)(.*?)(\W*)$',
       unicode: true,
     ).firstMatch(word);
+
     final leadingPunctuation = wordMatch?.group(1) ?? '';
     final coreWord = wordMatch?.group(2) ?? word;
     final trailingPunctuation = wordMatch?.group(3) ?? '';
+    
     final orpIndex = calculateOrpIndex(coreWord.isEmpty ? word : coreWord);
-    final textColor = isDarkMode ? Colors.white : Colors.black87;
-    final backgroundColor = isDarkMode ? Colors.black : Colors.white;
+
+    // Split the word into Left side, ORP center character, and Right side.
+    // This allows alignment of the ORP character strictly at the horizontal center,
+    // which prevents the user's eyes from scanning left-to-right as words change size.
+    final leftText = leadingPunctuation + (coreWord.isNotEmpty ? coreWord.substring(0, orpIndex) : '');
+    final orpChar = coreWord.isNotEmpty ? coreWord[orpIndex] : '';
+    final rightText = (coreWord.isNotEmpty ? coreWord.substring(orpIndex + 1) : '') + trailingPunctuation;
 
     return Container(
       color: backgroundColor,
-      child: ShaderMask(
-        shaderCallback: (bounds) {
-          return LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Colors.transparent,
-              Colors.black,
-              Colors.black,
-              Colors.transparent,
-            ],
-            stops: const [0.0, 0.15, 0.85, 1.0],
-          ).createShader(bounds);
-        },
-        blendMode: BlendMode.dstIn,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // Top guide tick
-            Container(width: 2, height: 12, color: Colors.grey[600]),
-            const SizedBox(height: 12),
-            // Word display with ORP highlighting
-            Center(
-              child: RichText(
-                text: TextSpan(
-                  children: _buildHighlightedWord(
-                    leadingPunctuation: leadingPunctuation,
-                    coreWord: coreWord,
-                    trailingPunctuation: trailingPunctuation,
-                    orpIndex: orpIndex,
-                    textColor: textColor,
-                  ),
-                  style: TextStyle(
-                    fontSize: state.fontSize + 8,
-                    fontWeight: FontWeight.bold,
-                    color: textColor,
-                  ),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // Top Guide Tick
+              Container(
+                width: 3,
+                height: 14,
+                decoration: BoxDecoration(
+                  color: Colors.redAccent.withValues(alpha: 0.8),
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
-            // Bottom guide tick
-            Container(width: 2, height: 12, color: Colors.grey[600]),
-          ],
+              const SizedBox(height: 16),
+
+              // Visual Frame with horizontal divider lines
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                decoration: BoxDecoration(
+                  border: Border.symmetric(
+                    horizontal: BorderSide(
+                      color: isDarkMode
+                          ? Colors.white.withValues(alpha: 0.12)
+                          : Colors.black.withValues(alpha: 0.08),
+                      width: 1.5,
+                    ),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    // Left Side: Right-Aligned
+                    Expanded(
+                      child: Text(
+                        leftText,
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                          fontSize: state.fontSize + 12,
+                          fontWeight: FontWeight.w700,
+                          color: textColor.withValues(alpha: 0.9),
+                        ),
+                      ),
+                    ),
+
+                    // ORP Character: Fixed width & Centered
+                    Container(
+                      width: 36,
+                      alignment: Alignment.center,
+                      child: Text(
+                        orpChar,
+                        style: TextStyle(
+                          fontSize: state.fontSize + 16,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.redAccent,
+                          shadows: [
+                            Shadow(
+                              color: Colors.redAccent.withValues(alpha: 0.4),
+                              blurRadius: 8,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    // Right Side: Left-Aligned
+                    Expanded(
+                      child: Text(
+                        rightText,
+                        textAlign: TextAlign.left,
+                        style: TextStyle(
+                          fontSize: state.fontSize + 12,
+                          fontWeight: FontWeight.w700,
+                          color: textColor.withValues(alpha: 0.9),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Bottom Guide Tick
+              Container(
+                width: 3,
+                height: 14,
+                decoration: BoxDecoration(
+                  color: Colors.redAccent.withValues(alpha: 0.8),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  /// Build the word with ORP character highlighted in red
-  List<TextSpan> _buildHighlightedWord({
-    required String leadingPunctuation,
-    required String coreWord,
-    required String trailingPunctuation,
-    required int orpIndex,
-    required Color textColor,
-  }) {
-    final spans = <TextSpan>[];
-
-    for (var i = 0; i < leadingPunctuation.length; i++) {
-      spans.add(
-        TextSpan(
-          text: leadingPunctuation[i],
-          style: TextStyle(color: textColor, fontSize: state.fontSize + 8),
-        ),
-      );
-    }
-
-    for (var i = 0; i < coreWord.length; i++) {
-      if (i == orpIndex) {
-        spans.add(
-          TextSpan(
-            text: coreWord[i],
-            style: TextStyle(
-              color: Colors.red,
-              fontWeight: FontWeight.bold,
-              fontSize: state.fontSize + 10,
-            ),
-          ),
-        );
-      } else {
-        spans.add(
-          TextSpan(
-            text: coreWord[i],
-            style: TextStyle(color: textColor, fontSize: state.fontSize + 8),
-          ),
-        );
-      }
-    }
-
-    for (var i = 0; i < trailingPunctuation.length; i++) {
-      spans.add(
-        TextSpan(
-          text: trailingPunctuation[i],
-          style: TextStyle(color: textColor, fontSize: state.fontSize + 8),
-        ),
-      );
-    }
-
-    return spans;
-  }
-
-  Widget _buildEmptyState() {
-    final textColor = isDarkMode ? Colors.white : Colors.black87;
-    final backgroundColor = isDarkMode ? Colors.black : Colors.white;
-
+  Widget _buildEmptyState(Color backgroundColor, Color textColor) {
     return Container(
       color: backgroundColor,
       child: Center(
